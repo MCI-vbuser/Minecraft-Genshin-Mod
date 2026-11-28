@@ -50,10 +50,11 @@ public class Main {
 
         MixinBootstrap.init();
 
-        // Register IME controller to disable input method.
-        MinecraftForge.EVENT_BUS.register(new IMEHandler());
-        // Register event hook for example network packet.
         if (event.getSide().isClient()) {
+            // Client only: needs the LWJGL window and the client tick loop.
+            // Register IME controller to disable input method.
+            MinecraftForge.EVENT_BUS.register(new IMEHandler());
+            // Register event hook for example network packet.
             MinecraftForge.EVENT_BUS.register(new ClientEventHandler());
             // Client only: these touch client classes (video decoder, sound system).
             MinecraftForge.EVENT_BUS.register(new PlayerEventHandler());

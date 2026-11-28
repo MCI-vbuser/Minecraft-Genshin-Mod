@@ -1,50 +1,29 @@
 package com.vbuser.genshin.tool.ime;
 
-import com.vbuser.ime.IMEController;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
+import net.minecraftforge.fml.relauncher.Side;
+import net.minecraftforge.fml.relauncher.SideOnly;
 
-public class IMEHandler {
-
-    private static boolean wasControllable = false;
-    private static int tickCounter = 0;
-    private static volatile boolean imeActive = false;
-
-    static {
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            if (imeActive) {
-                IMEController.toggleIME(false);
-            }
-        }));
-    }
+/**
+ * Client-side glue: keeps the input method out of the way while the player controls the
+ * character, and gives it back as soon as a screen (chat, sign, search, ...) is open.
+ */
+@SideOnly(Side.CLIENT)
+public final class IMEHandler {
 
     @SubscribeEvent
     public void onClientTick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) return;
-
-        Minecraft mc = Minecraft.getMinecraft();
-        boolean controllable = mc.player != null && mc.currentScreen == null;
-
-        if (controllable && !wasControllable) {
-            IMEController.toggleIME(true);
-            imeActive = true;
-            tickCounter = 0;
-        } else if (!controllable && wasControllable) {
-            IMEController.toggleIME(false);
-            imeActive = false;
-            tickCounter = 0;
+        if (event.phase != TickEvent.Phase.END) {
+            return;
         }
 
-        wasControllable = controllable;
-
-        if (controllable) {
-            tickCounter++;
-            if (tickCounter >= 20) {
-                IMEController.toggleIME(true);
-                imeActive = true;
-                tickCounter = 0;
-            }
+        Minecraft mc = Minecraft.getMinecraft();
+        if (mc.player != null && mc.currentScreen == null) {
+            ImeController.suppress();
+        } else {
+            ImeController.restore();
         }
     }
 }
