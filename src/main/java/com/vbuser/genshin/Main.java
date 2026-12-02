@@ -12,6 +12,9 @@ import com.vbuser.genshin.tool.cg.command.CommandCG;
 import com.vbuser.genshin.tool.forcesprint.KeyInputHandler;
 import com.vbuser.genshin.tool.ime.IMEHandler;
 import com.vbuser.genshin.tool.mcgit.UpdateCommand;
+import com.vbuser.genshin.tool.movement.RpgBodyYawClient;
+import com.vbuser.genshin.tool.movement.RpgBodyYawServer;
+import com.vbuser.genshin.tool.movement.RpgViewHandler;
 import com.vbuser.genshin.tool.network.NetworkManager;
 import com.vbuser.genshin.tool.network.example.ClientEventHandler;
 import com.vbuser.genshin.tool.network.example.ServerEventHandler;
@@ -59,11 +62,17 @@ public class Main {
             // Client only: these touch client classes (video decoder, sound system).
             MinecraftForge.EVENT_BUS.register(new PlayerEventHandler());
             MinecraftForge.EVENT_BUS.register(new BGMClientEventHandler());
+            // RPG third-person camera (thirdPersonView == 3).
+            MinecraftForge.EVENT_BUS.register(new RpgViewHandler());
+            // Applies the body yaw synced for other players.
+            MinecraftForge.EVENT_BUS.register(new RpgBodyYawClient());
             // JavaFX is started lazily on the first cg playback (FXVideoPlayer.start):
             // booting the toolkit here crashes the whole game on machines where the
             // JavaFX native stack cannot initialise (for example Linux without GTK2).
         }
         MinecraftForge.EVENT_BUS.register(new ServerEventHandler());
+        // Relays and stores the body yaw reported by each RPG-view client.
+        MinecraftForge.EVENT_BUS.register(new RpgBodyYawServer());
         // Register force sprint.
         MinecraftForge.EVENT_BUS.register(new KeyInputHandler());
         // Register Camera Position Tracker.

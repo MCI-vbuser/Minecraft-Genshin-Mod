@@ -22,7 +22,9 @@
     "MixinChunkCache",
     "MixinChunkCloudData",
     "MixinEntityPlayerSP",
+    "MixinMinecraftRpgView",
     "MixinRenderGlobal",
+    "MixinRpgViewMovement",
     "MixinWorldLight"
   ],
   "server": []
