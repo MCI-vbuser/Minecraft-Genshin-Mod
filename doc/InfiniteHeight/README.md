@@ -460,6 +460,10 @@ dispatcher.renderBlock(state, pos, cache, buf);
 
 - 只遍历相机附近 chunk 的 `tileEntityMap`，不扫全世界；
 - 距离判定放宽到 2 倍半径（"往下看"是常态，且 TE 不做视锥裁剪）；
+- 光照：原版 `RenderGlobal#renderEntities` 结束时已 `disableLightmap()`，所以这个
+  pass 必须自己 `enableLightmap()`，并按 `World#getCombinedLight` 为每个 TE 设置
+  lightmap 坐标（与 `TileEntityRendererDispatcher#render(TileEntity, float, int)`
+  一致）。否则 TE 没有光照贴图输入，无论所在格多暗都会保持满亮（亮度 15）；
 - 单个 TE 抛异常不影响其它 TE。
 
 ---

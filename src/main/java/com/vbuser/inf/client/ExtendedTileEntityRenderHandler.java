@@ -4,6 +4,8 @@ import com.vbuser.inf.HeightConstants;
 import com.vbuser.inf.InfiniteHeight;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.OpenGlHelper;
+import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher;
 import net.minecraft.entity.Entity;
@@ -90,7 +92,6 @@ public class ExtendedTileEntityRenderHandler {
         GlStateManager.pushMatrix();
         GlStateManager.translate(-vx, -vy, -vz);
 
-        GlStateManager.disableLighting();
         GlStateManager.enableTexture2D();
         GlStateManager.enableCull();
         GlStateManager.enableAlpha();
@@ -98,14 +99,38 @@ public class ExtendedTileEntityRenderHandler {
         GlStateManager.color(1f, 1f, 1f, 1f);
         mc.getTextureManager().bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);
 
+        // The lightmap is disabled by the pass that ran just before this one
+        // (RenderGlobal#renderEntities disables it at its tail), so a tile entity
+        // renderer drawn here would receive no lightmap at all: the second
+        // texture unit contributes nothing and the model stays at full
+        // brightness no matter how dark the cell is. Vanilla enables it for its
+        // own tile entities; do the same here.
+        mc.entityRenderer.enableLightmap();
+
         for (TileEntity te : VISIBLE) {
             BlockPos p = te.getPos();
+            // Same per-tile-entity setup as
+            // TileEntityRendererDispatcher#render(TileEntity, float, int): the
+            // vanilla entry point that this pass replaces. Without the lightmap
+            // coordinate the model is lit by whatever the previous pass left
+            // behind - the reported "brightness 15" - instead of by the light at
+            // its own position.
+            RenderHelper.enableStandardItemLighting();
+            int light = world.getCombinedLight(p, 0);
+            OpenGlHelper.setLightmapTextureCoords(
+                    OpenGlHelper.lightmapTexUnit,
+                    (float) (light % 65536), (float) (light / 65536));
+            GlStateManager.color(1f, 1f, 1f, 1f);
             try {
                 TileEntityRendererDispatcher.instance.render(
                         te, p.getX(), p.getY(), p.getZ(), partial);
             } catch (Throwable ignored) {
             }
         }
+
+        RenderHelper.disableStandardItemLighting();
+        GlStateManager.color(1f, 1f, 1f, 1f);
+        mc.entityRenderer.disableLightmap();
 
         GlStateManager.popMatrix();
     }
