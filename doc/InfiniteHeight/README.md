@@ -466,6 +466,27 @@ dispatcher.renderBlock(state, pos, cache, buf);
   一致）。否则 TE 没有光照贴图输入，无论所在格多暗都会保持满亮（亮度 15）；
 - 单个 TE 抛异常不影响其它 TE。
 
+### 7.5 天空、雾与虚空
+
+原版有若干"世界在 `Y=0` 结束"的渲染/伤害逻辑，在扩展区域会出现：
+
+- **雾变黑**：`WorldType#voidFadeMagnitude()` 是 `0.03125`（超平坦为 `0` 地平线），
+  `EntityRenderer#updateFogColor` 用 `feetY * factor` 作为压暗系数并 clamp 到 0。
+  `feetY` 是**脚部**插值 Y，不是相机/眼睛 Y：`Y=1` 时脚部已经可能是负数，
+  而且超平坦的 `getHorizon() == 0`，所以不能再用"相机 Y<0 / 低于地平线"来判定。
+  `MixinEntityRenderer` 在扩展维度内让 `factor = 2 / feetY`，于是
+  `d1 = feetY * factor = 2`，整个扩展维度（包括原版高度、小平台下方、洞穴）
+  都不再做虚空压暗；非扩展维度仍走原版 factor。
+- **头顶黑框**：`RenderGlobal#renderSky` 在眼睛低于地平线时额外绘制黑色"虚空框"，
+  同时再画一层天空底面。越深黑框越大，`Y<0` 时会变成罩住相机的大黑壳。
+  `ExtendedSky#suppressVoid` 在扩展维度内一律返回 `true`，`MixinRenderGlobal`
+  跳过这个分支，并把随后天空底面的偏移还原到真实地平线，天空底面仍固定在世界
+  `Y=horizon` 而不是眼睛高度。
+- **虚空伤害**：原版 `Entity#onEntityUpdate` 在 `posY < -64` 调用 `outOfWorld()`，
+  `EntityLivingBase#outOfWorld` 每 tick 造成 4 点 `OUT_OF_WORLD` 伤害（矿车在
+  `EntityMinecart#onUpdate` 也有同样的 `-64` 检查）。`MixinEntity` /
+  `MixinEntityLivingBase` 在扩展 Y 取消该逻辑，负 Y 不再等于"掉出世界"。
+
 ---
 
 ## 8. 原版行为扩展
@@ -487,6 +508,9 @@ dispatcher.renderBlock(state, pos, cache, buf);
 | `CommandBase#parseBlockPos` | Y 允许 `Integer.MIN_VALUE..Integer.MAX_VALUE` |
 | `CommandTeleport` / `CommandTP` | `±4096` 限制改为 int 范围 |
 | `MinecraftServer#getBuildLimit` | 返回 `Integer.MAX_VALUE` |
+| `Entity#outOfWorld` / `EntityLivingBase#outOfWorld` | 扩展 Y 不再触发虚空伤害/死亡（`-64` 检查失效） |
+| `EntityRenderer#updateFogColor` | 扩展 Y 不做 void fog 压暗，天空/雾保持正常颜色 |
+| `RenderGlobal#renderSky` | 扩展 Y 不绘制黑框，天空底面仍固定在地平线 |
 | `PacketBuffer#writeBlockPos` / `readBlockPos` | 见 §6.1 |
 
 ---
@@ -553,6 +577,7 @@ dispatcher.renderBlock(state, pos, cache, buf);
 | [`network/ExtendedJoinCheck`](../../src/main/java/com/vbuser/inf/network/ExtendedJoinCheck.java) | 缺 mod 客户端断开 |
 | [`client/ExtendedBlockRenderHandler`](../../src/main/java/com/vbuser/inf/client/ExtendedBlockRenderHandler.java) | 扩展方块 VBO 渲染 |
 | [`client/ExtendedTileEntityRenderHandler`](../../src/main/java/com/vbuser/inf/client/ExtendedTileEntityRenderHandler.java) | 扩展方块实体渲染 |
+| [`client/ExtendedSky`](../../src/main/java/com/vbuser/inf/client/ExtendedSky.java) | 判断何时忽略原版虚空天空/雾 |
 
 ### `com.vbuser.mixin`
 
@@ -565,13 +590,16 @@ dispatcher.renderBlock(state, pos, cache, buf);
 | [`MixinWorldLight`](../../src/main/java/com/vbuser/mixin/MixinWorldLight.java) | 渲染取光（去掉 Y 夹取） |
 | [`MixinPlayerChunkMapEntry`](../../src/main/java/com/vbuser/mixin/MixinPlayerChunkMapEntry.java) | 区块发送时附带扩展 section |
 | [`MixinPacketBuffer`](../../src/main/java/com/vbuser/mixin/MixinPacketBuffer.java) | 方块坐标协议 |
-| [`MixinRenderGlobal`](../../src/main/java/com/vbuser/mixin/MixinRenderGlobal.java) | 跳过原版对扩展 Y 的 TE 渲染 |
+| [`MixinRenderGlobal`](../../src/main/java/com/vbuser/mixin/MixinRenderGlobal.java) | 跳过原版对扩展 Y 的 TE 渲染；跳过扩展 Y 的天空虚空框 |
 | [`MixinBlockDoor`](../../src/main/java/com/vbuser/mixin/MixinBlockDoor.java) | 门的高度上限 |
 | [`MixinBlockPistonBase`](../../src/main/java/com/vbuser/mixin/MixinBlockPistonBase.java) | 活塞推动判定 |
 | [`MixinCommandBase`](../../src/main/java/com/vbuser/mixin/MixinCommandBase.java) | 命令坐标解析 |
 | [`MixinCommandTeleport`](../../src/main/java/com/vbuser/mixin/MixinCommandTeleport.java) / [`MixinCommandTP`](../../src/main/java/com/vbuser/mixin/MixinCommandTP.java) | `/tp` 高度限制 |
 | [`MixinMinecraftServer`](../../src/main/java/com/vbuser/mixin/MixinMinecraftServer.java) | `getBuildLimit` |
 | [`MixinBiome`](../../src/main/java/com/vbuser/mixin/MixinBiome.java) | 扩展 Y 的温度采样 |
+| [`MixinEntity`](../../src/main/java/com/vbuser/mixin/MixinEntity.java) | 扩展 Y 取消 `outOfWorld` |
+| [`MixinEntityLivingBase`](../../src/main/java/com/vbuser/mixin/MixinEntityLivingBase.java) | 扩展 Y 取消虚空伤害 |
+| [`MixinEntityRenderer`](../../src/main/java/com/vbuser/mixin/MixinEntityRenderer.java) | 扩展 Y 关闭 void fog（天空/雾不再变黑） |
 
 > 同目录下的 `MixinNetworkManager`、`MixinEntityPlayerSP` 属于其它功能
 > （原版包聚合、强制疾跑），与无限高度无关。
