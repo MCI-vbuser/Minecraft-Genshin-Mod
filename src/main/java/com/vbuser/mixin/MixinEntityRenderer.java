@@ -1,9 +1,13 @@
 package com.vbuser.mixin;
 
+import com.vbuser.genshin.tool.movement.RpgViewCamera;
 import com.vbuser.inf.client.ExtendedSky;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.WorldClient;
 import net.minecraft.client.renderer.EntityRenderer;
 import net.minecraft.entity.Entity;
+import net.minecraft.util.math.RayTraceResult;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.WorldProvider;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -20,6 +24,12 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  * <p>{@code updateFogColor} computes {@code d1 = feetY * factor}; returning
  * {@code 1 / feetY} makes {@code d1 == 1}, which is exactly the "no fade"
  * boundary. The non-extended dimensions still use the vanilla factor.</p>
+ *
+ * <p>The second redirect belongs to the RPG view: {@code orientCamera} traces
+ * the ray from the eye to the wanted camera position and shortens the distance
+ * on the first hit. {@link RpgViewCamera} replaces that single trace with one
+ * that skips every block the player can walk through, and is a no-op for the
+ * vanilla third-person views.</p>
  */
 @Mixin(EntityRenderer.class)
 public class MixinEntityRenderer {
@@ -43,5 +53,25 @@ public class MixinEntityRenderer {
             return feetY == 0.0D ? Double.POSITIVE_INFINITY : 2.0D / feetY;
         }
         return provider.getVoidFogYFactor();
+    }
+
+    /**
+     * Only the RPG view's {@code orientCamera} ray trace changes; the vanilla
+     * rear/front views call straight through to {@code WorldClient} again.
+     */
+    @Redirect(
+            method = "orientCamera(F)V",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/multiplayer/WorldClient;rayTraceBlocks"
+                            + "(Lnet/minecraft/util/math/Vec3d;Lnet/minecraft/util/math/Vec3d;)"
+                            + "Lnet/minecraft/util/math/RayTraceResult;"
+            )
+    )
+    private RayTraceResult genshin$rpgCameraOcclusion(WorldClient world, Vec3d start, Vec3d end) {
+        if (!RpgViewCamera.isActive()) {
+            return world.rayTraceBlocks(start, end);
+        }
+        return RpgViewCamera.rayTrace(world, start, end);
     }
 }

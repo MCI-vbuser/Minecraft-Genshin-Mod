@@ -17,6 +17,16 @@ package com.vbuser.genshin.tool.movement;
  * The only thing that has to be decoupled is the rendered body yaw: pressing
  * S must turn the rendered body towards the camera (180 degrees), pressing A
  * must turn it 90 degrees to the left, and so on.</p>
+ *
+ * <p>Camera collision is RPG-view specific too, see {@link RpgViewCamera}: the
+ * camera ignores every block the player can walk through (grass, flowers,
+ * leaves, ...), so foliage no longer pushes it onto the player's back. Solid
+ * blocks still shorten the distance.</p>
+ *
+ * <p>Leaves on (or close to) the line between the camera and the player are
+ * rendered much more transparently in this view only, see
+ * {@link RpgViewFoliage}. Every leaf outside that area, and every other view,
+ * keeps the vanilla rendering and its vanilla graphics setting.</p>
  */
 public final class RpgView {
 

@@ -6,6 +6,7 @@
     "MixinAnvilChunkLoader",
     "MixinBiome",
     "MixinBlockDoor",
+    "MixinBlockLeavesCollision",
     "MixinBlockPistonBase",
     "MixinChunk",
     "MixinCommandBase",
@@ -21,12 +22,16 @@
     "PlayerChunkMapEntryAccessor"
   ],
   "client": [
+    "MixinBlockLeavesRpgFoliage",
+    "MixinBlockRpgFoliage",
     "MixinChunkCache",
     "MixinChunkCloudData",
     "MixinEntityPlayerSP",
     "MixinEntityRenderer",
     "MixinMinecraftRpgView",
+    "MixinRenderChunkRpgFoliage",
     "MixinRenderGlobal",
+    "MixinRenderGlobalRpgFoliage",
     "MixinRpgViewMovement",
     "MixinWorldLight"
   ],
