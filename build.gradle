@@ -161,3 +161,18 @@ task mcgitSelfTest(type: JavaExec) {
     workingDir = file("$buildDir/tmp/mcgit-self-test")
     doFirst { workingDir.mkdirs() }
 }
+
+// Runs the real dev client with the test-only foliage benchmark. It creates
+// its own void world and writes its report to run/foliage-benchmark/.
+// Usage: gradlew runClient -PrpgFoliageBenchmark
+if (project.hasProperty('rpgFoliageBenchmark')) {
+    gradle.projectsEvaluated {
+        // ForgeGradle may create runClient after projectsEvaluated, so hook
+        // the task collection instead of looking the task up just once.
+        tasks.matching { it.name == 'runClient' }.all { clientTask ->
+            clientTask.dependsOn tasks.testClasses
+            clientTask.classpath = clientTask.classpath + sourceSets.test.output
+            clientTask.jvmArgs '-Dgenshin.foliage.benchmark=true'
+        }
+    }
+}

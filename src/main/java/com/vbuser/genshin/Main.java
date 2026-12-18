@@ -69,6 +69,19 @@ public class Main {
             // JavaFX is started lazily on the first cg playback (FXVideoPlayer.start):
             // booting the toolkit here crashes the whole game on machines where the
             // JavaFX native stack cannot initialise (for example Linux without GTK2).
+
+            // Test-only harness (compiled from src/test and put on the dev
+            // client classpath by the rpgFoliageBenchmark Gradle switch).
+            // Kept behind reflection so it is never a production dependency.
+            if (Boolean.getBoolean("genshin.foliage.benchmark")) {
+                try {
+                    Class<?> benchmark = Class.forName(
+                            "com.vbuser.genshin.tool.movement.benchmark.RpgFoliageBenchmark");
+                    MinecraftForge.EVENT_BUS.register(benchmark.getDeclaredConstructor().newInstance());
+                } catch (ReflectiveOperationException error) {
+                    throw new RuntimeException("Could not start the foliage benchmark", error);
+                }
+            }
         }
         MinecraftForge.EVENT_BUS.register(new ServerEventHandler());
         // Relays and stores the body yaw reported by each RPG-view client.
